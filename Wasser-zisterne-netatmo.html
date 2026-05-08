@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zisterne</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap');
+:root {
+  --bg:#0d1117; --surface:#161b22; --surface2:#1c2333;
+  --border:rgba(255,255,255,0.08); --border2:rgba(255,255,255,0.14);
+  --text:#e6edf3; --muted:#7d8590;
+  --blue:#388bfd; --blue-dim:rgba(56,139,253,0.15);
+  --green:#3fb950; --green-dim:rgba(63,185,80,0.15);
+  --amber:#d29922; --amber-dim:rgba(210,153,34,0.15);
+  --red:#f85149; --red-dim:rgba(248,81,73,0.15);
+  --teal:#39c5cf; --teal-dim:rgba(57,197,207,0.12);
+  --purple:#bc8cff; --purple-dim:rgba(188,140,255,0.12);
+  --r:10px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:1.5rem 1rem 4rem;}
+.page{max-width:700px;margin:0 auto;}
+
+/* Header */
+.page-header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:1.5rem;padding-bottom:1.25rem;border-bottom:1px solid var(--border);}
+.page-title{font-family:'DM Mono',monospace;font-size:22px;font-weight:500;letter-spacing:-0.5px;color:var(--teal);}
+.page-title span{color:var(--muted);font-size:13px;margin-left:8px;font-family:'DM Sans',sans-serif;font-weight:400;}
+.page-sub{font-size:12px;color:var(--muted);text-align:right;line-height:1.6;}
+
+/* Alerts */
+.alert{display:none;align-items:center;gap:10px;border-radius:var(--r);padding:11px 14px;margin-bottom:1rem;font-size:13px;font-weight:500;}
+.alert.show{display:flex;}
+.alert-danger{background:var(--red-dim);border:1px solid rgba(248,81,73,0.3);color:var(--red);}
+.alert-warn{background:var(--amber-dim);border:1px solid rgba(210,153,34,0.3);color:var(--amber);}
+
+/* Tank card */
+.tank-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.1rem 1.25rem;margin-bottom:1rem;}
+.tank-row{display:flex;align-items:center;gap:1rem;}
+.tank-visual{width:56px;flex-shrink:0;}
+.tank-svg{width:100%;}
+.tank-info{flex:1;}
+.tank-level-big{font-family:'DM Mono',monospace;font-size:34px;font-weight:500;color:var(--text);line-height:1;margin-bottom:4px;}
+.tank-level-big span{font-size:15px;color:var(--muted);margin-left:4px;}
+.bar-wrap{height:6px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;margin-bottom:4px;}
+.bar-fill{height:100%;border-radius:99px;transition:width 0.5s cubic-bezier(.4,0,.2,1);}
+.sub-row{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);}
+.reserve-badge{font-size:11px;background:var(--amber-dim);color:var(--amber);border-radius:4px;padding:2px 7px;}
+
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1rem;}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;}
+.metric-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px;}
+.metric-val{font-family:'DM Mono',monospace;font-size:20px;font-weight:500;}
+.metric-unit{font-size:11px;color:var(--muted);}
+.c-teal{color:var(--teal);} .c-amber{color:var(--amber);} .c-green{color:var(--green);} .c-blue{color:var(--blue);}
+
+/* Netatmo bar */
+.netatmo-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:1rem;overflow:hidden;}
+.netatmo-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;user-select:none;}
+.netatmo-head-left{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;}
+.netatmo-status{font-size:11px;padding:2px 9px;border-radius:99px;}
+.status-ok{background:var(--green-dim);color:var(--green);}
+.status-off{background:var(--surface2);color:var(--muted);}
+.status-warn{background:var(--amber-dim);color:var(--amber);}
+.netatmo-body{padding:0 14px 14px;border-top:1px solid var(--border);}
+.netatmo-body.hidden{display:none;}
+.netatmo-body p{font-size:12px;color:var(--muted);line-height:1.6;margin:10px 0 6px;}
+.netatmo-body a{color:var(--blue);}
+.netatmo-setup{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;}
+.netatmo-setup .field{margin-bottom:0;}
+.field label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;}
+.field input,.field textarea{width:100%;background:var(--bg);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:7px 10px;outline:none;transition:border-color 0.15s;}
+.field input:focus,.field textarea:focus{border-color:var(--teal);}
+.field textarea{resize:none;}
+input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(0.5);}
+.netatmo-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+.btn{padding:7px 14px;border-radius:6px;border:1px solid var(--border2);background:transparent;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer;transition:background 0.15s,border-color 0.15s;}
+.btn:hover{background:var(--surface2);}
+.btn:disabled{opacity:0.4;cursor:not-allowed;}
+.btn-teal{border-color:rgba(57,197,207,0.4);color:var(--teal);}
+.btn-teal:hover{background:var(--teal-dim);}
+.btn-green{border-color:rgba(63,185,80,0.4);color:var(--green);}
+.btn-green:hover{background:var(--green-dim);}
+.btn-red{border-color:rgba(248,81,73,0.3);color:var(--red);}
+.btn-red:hover{background:var(--red-dim);}
+.btn-full{width:100%;text-align:center;}
+.btn-rain{border-color:rgba(56,139,253,0.4);}
+.btn-rain:hover{border-color:var(--blue);}
+.btn-take{border-color:rgba(210,153,34,0.4);}
+.btn-take:hover{border-color:var(--amber);}
+
+/* Sync preview */
+.sync-preview{background:var(--bg);border:1px solid rgba(57,197,207,0.25);border-radius:8px;padding:10px 12px;margin-top:10px;}
+.sync-preview h4{font-size:12px;color:var(--teal);margin-bottom:8px;font-weight:500;}
+.sync-entry{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border);color:var(--muted);}
+.sync-entry:last-child{border-bottom:none;}
+.sync-entry span:last-child{color:var(--blue);font-family:'DM Mono',monospace;}
+.sync-total{font-size:12px;color:var(--teal);font-weight:500;margin-top:8px;}
+
+/* Forms */
+.forms{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1rem;}
+@media(max-width:520px){.forms{grid-template-columns:1fr;}}
+.form-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.1rem 1.1rem;}
+.form-card h3{font-size:12px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+.form-card h3 .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.field{margin-bottom:8px;}
+.hint{font-size:12px;color:var(--teal);margin-top:3px;font-family:'DM Mono',monospace;}
+
+/* History */
+.history-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;}
+.history-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);}
+.history-head h3{font-size:12px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;}
+.entry{display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);font-size:13px;}
+.entry:last-child{border-bottom:none;}
+.entry:hover{background:rgba(255,255,255,0.02);}
+.entry-icon{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;margin-top:1px;}
+.icon-rain{background:var(--blue-dim);color:var(--blue);}
+.icon-rain-auto{background:var(--teal-dim);color:var(--teal);}
+.icon-take{background:var(--amber-dim);color:var(--amber);}
+.icon-reset{background:var(--teal-dim);color:var(--teal);}
+.entry-body{flex:1;min-width:0;}
+.entry-title{font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.entry-meta{font-size:11px;color:var(--muted);margin-top:2px;}
+.entry-note{font-size:11px;color:var(--muted);font-style:italic;}
+.entry-right{text-align:right;flex-shrink:0;}
+.entry-amount{font-family:'DM Mono',monospace;font-weight:500;font-size:12px;}
+.entry-level{font-size:11px;color:var(--muted);margin-top:2px;font-family:'DM Mono',monospace;}
+.del-btn{background:none;border:none;cursor:pointer;color:var(--muted);font-size:14px;padding:4px;border-radius:4px;transition:color 0.15s,background 0.15s;flex-shrink:0;}
+.del-btn:hover{color:var(--red);background:var(--red-dim);}
+.empty{padding:2rem;text-align:center;color:var(--muted);font-size:13px;}
+.auto-badge{font-size:10px;background:var(--teal-dim);color:var(--teal);border-radius:3px;padding:1px 5px;margin-left:5px;vertical-align:middle;}
+.season-row{display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--border);}
+.season-row label{font-size:12px;color:var(--muted);white-space:nowrap;}
+.season-row input{width:80px;}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="page-header">
+  <div>
+    <div class="page-title">⬡ Zisterne<span>5.000 L · Reserve 500 L</span></div>
+  </div>
+  <div class="page-sub">1 mm Regen = 130 L<br>Netatmo-Anbindung aktiv</div>
+</div>
+
+<div class="alert alert-danger" id="alert-danger">⚠ Kritisch – Pumpe gefährdet! Unter 600 L!</div>
+<div class="alert alert-warn" id="alert-warn">⚡ Achtung: Unter 1.000 L – Reserve wird knapp.</div>
+
+<!-- Tank -->
+<div class="tank-card">
+  <div class="tank-row">
+    <div class="tank-visual">
+      <svg class="tank-svg" viewBox="0 0 60 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="8" y="10" width="44" height="100" rx="6" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+        <rect x="8" y="10" width="44" height="4" rx="3" fill="rgba(255,255,255,0.08)"/>
+        <rect id="water-rect" x="9" y="50" width="42" height="59" fill="#388bfd" opacity="0.7"/>
+        <rect id="water-top" x="9" y="49" width="42" height="3" rx="2" fill="#5aa0ff" opacity="0.5"/>
+        <line x1="9" y1="101" x2="51" y2="101" stroke="#d29922" stroke-width="1" stroke-dasharray="3 2"/>
+        <text x="53" y="104" fill="#d29922" font-size="7" font-family="monospace">min</text>
+      </svg>
+    </div>
+    <div class="tank-info">
+      <div class="tank-level-big" id="disp-level">5.000 <span>Liter</span></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+        <span style="font-size:13px;color:var(--muted);">Füllstand: <strong id="disp-pct" style="color:var(--text)">100%</strong></span>
+        <span class="reserve-badge">500 L Reserve</span>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill" id="bar-fill" style="width:100%;background:var(--green);"></div></div>
+      <div class="sub-row"><span>0 L</span><span id="m-usable-sub" style="color:var(--teal)">4.500 L nutzbar</span><span>5.000 L</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Metrics -->
+<div class="metrics">
+  <div class="metric"><div class="metric-label">Nutzbar</div><div class="metric-val c-teal" id="m-usable">4.500</div><div class="metric-unit">Liter</div></div>
+  <div class="metric"><div class="metric-label">Saison-Entnahme</div><div class="metric-val c-amber" id="m-taken">0</div><div class="metric-unit">Liter</div></div>
+  <div class="metric"><div class="metric-label">Saison-Regen</div><div class="metric-val c-blue" id="m-rain">0</div><div class="metric-unit">Liter</div></div>
+</div>
+
+<!-- Netatmo -->
+<div class="netatmo-bar">
+  <div class="netatmo-head" onclick="toggleNetatmo()">
+    <div class="netatmo-head-left">
+      <span>☁️</span>
+      <span>Netatmo Wetterstation</span>
+      <span class="netatmo-status status-off" id="netatmo-status">Nicht verbunden</span>
+    </div>
+    <span style="color:var(--muted);font-size:12px;" id="netatmo-chevron">▼ Einrichten</span>
+  </div>
+  <div class="netatmo-body hidden" id="netatmo-body">
+
+    <!-- Setup instructions (shown when not connected) -->
+    <div id="netatmo-setup-section">
+      <p><strong style="color:var(--text)">Einmalige Einrichtung (ca. 3 Minuten):</strong></p>
+      <p>1. Gehe auf <a href="https://dev.netatmo.com" target="_blank">dev.netatmo.com</a> → einloggen → <em>My Apps → Create</em><br>
+      2. Name: z.B. <em>Zisterne</em> · Redirect URI: <code style="font-size:11px;background:var(--bg);padding:2px 5px;border-radius:3px;">https://steffen-guthub.github.io/Zisterne/</code><br>
+      3. <em>Client ID</em> und <em>Client Secret</em> kopieren und hier eintragen:</p>
+      <div class="netatmo-setup">
+        <div class="field"><label>Client ID</label><input type="text" id="nt-client-id" placeholder="6…" autocomplete="off"></div>
+        <div class="field"><label>Client Secret</label><input type="password" id="nt-client-secret" placeholder="••••••••" autocomplete="off"></div>
+      </div>
+      <div class="netatmo-actions">
+        <button class="btn btn-teal" onclick="netatmoConnect()">🔗 Mit Netatmo verbinden</button>
+      </div>
+    </div>
+
+    <!-- Connected section (shown when connected) -->
+    <div id="netatmo-connected-section" style="display:none;">
+      <p style="color:var(--green);margin-top:10px;">✓ Verbunden mit deiner Netatmo-Station</p>
+      <p id="nt-last-sync" style="margin-top:2px;"></p>
+      <div id="sync-preview-area"></div>
+      <div class="netatmo-actions">
+        <button class="btn btn-teal" id="btn-sync" onclick="syncRain()">🌧 Regendaten jetzt laden</button>
+        <button class="btn btn-red" onclick="netatmoDisconnect()">Trennen</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Manual forms -->
+<div class="forms">
+  <div class="form-card">
+    <h3><span class="dot" style="background:var(--blue)"></span>Regen (manuell)</h3>
+    <div class="field"><label>Niederschlag (mm)</label><input type="number" id="rain-mm" min="0" step="0.1" placeholder="z.B. 12.5"><div class="hint" id="rain-hint">= 0 Liter</div></div>
+    <div class="field"><label>Datum</label><input type="date" id="rain-date"></div>
+    <div class="field"><label>Notiz (optional)</label><textarea id="rain-note" rows="2" placeholder="z.B. Gewitter abends"></textarea></div>
+    <button class="btn btn-full btn-rain" onclick="addRain()">+ Regen eintragen</button>
+  </div>
+  <div class="form-card">
+    <h3><span class="dot" style="background:var(--amber)"></span>Entnahme eintragen</h3>
+    <div class="field"><label>Entnommen (Liter)</label><input type="number" id="take-l" min="0" step="1" placeholder="z.B. 250"></div>
+    <div class="field"><label>Datum</label><input type="date" id="take-date"></div>
+    <div class="field"><label>Notiz (optional)</label><textarea id="take-note" rows="2" placeholder="z.B. Garten gewässert"></textarea></div>
+    <button class="btn btn-full btn-take" onclick="addTake()">+ Entnahme eintragen</button>
+  </div>
+</div>
+
+<!-- History -->
+<div class="history-card">
+  <div class="history-head">
+    <h3>Verlauf</h3>
+  </div>
+  <div id="history-list"><div class="empty">Noch keine Einträge.</div></div>
+  <div class="season-row">
+    <label>Neue Saison mit</label>
+    <input type="number" id="reset-val" value="5000" min="0" max="5000" step="100" style="margin-bottom:0;padding:6px 8px;">
+    <span style="font-size:13px;color:var(--muted);">L</span>
+    <button class="btn btn-teal" style="padding:6px 12px;" onclick="resetSeason()">↺ Saisonstart</button>
+  </div>
+</div>
+
+</div><!-- /page -->
+
+<script>
+const MAX=5000,RESERVE=500,MM_TO_L=130;
+const KEY='zisterne_v2',NT_KEY='netatmo_v1';
+let entries=[];
+let ntState={clientId:'',clientSecret:'',accessToken:'',refreshToken:'',expires:0,lastSync:0,moduleId:'',deviceId:''};
+
+// ── Storage ─────────────────────────────────────────────
+function loadData(){try{const d=localStorage.getItem(KEY);if(d)entries=JSON.parse(d);}catch(e){entries=[];}
+if(!entries.length)entries.push({id:Date.now(),type:'reset',date:today(),liters:MAX,note:'Saisonstart'});}
+function saveData(){try{localStorage.setItem(KEY,JSON.stringify(entries));}catch(e){}}
+function loadNT(){try{const d=localStorage.getItem(NT_KEY);if(d)ntState=Object.assign(ntState,JSON.parse(d));}catch(e){}}
+function saveNT(){try{localStorage.setItem(NT_KEY,JSON.stringify(ntState));}catch(e){}}
+
+// ── Helpers ──────────────────────────────────────────────
+function today(){return new Date().toISOString().slice(0,10);}
+function fmtDate(d){if(!d)return'';const[y,m,dd]=d.split('-');return dd+'.'+m+'.'+y;}
+function fmtN(n){return Math.round(n).toLocaleString('de-DE');}
+function ts2date(ts){const d=new Date(ts*1000);return d.toISOString().slice(0,10);}
+function date2ts(str){return Math.floor(new Date(str).getTime()/1000);}
+
+function computeLevel(upTo){
+  let lvl=0;
+  for(let i=0;i<upTo;i++){
+    const e=entries[i];
+    if(e.type==='reset')lvl=e.liters;
+    else if(e.type==='rain')lvl=Math.min(MAX,lvl+e.liters);
+    else if(e.type==='take')lvl=Math.max(0,lvl-e.liters);
+  }
+  return lvl;
+}
+function seasonStats(){
+  let taken=0,rain=0,inSeason=false;
+  for(const e of entries){
+    if(e.type==='reset'){taken=0;rain=0;inSeason=true;}
+    else if(inSeason&&e.type==='take')taken+=e.liters;
+    else if(inSeason&&e.type==='rain')rain+=e.liters;
+  }
+  return{taken,rain};
+}
+
+// ── Render ───────────────────────────────────────────────
+function render(){
+  const lvl=computeLevel(entries.length);
+  const pct=Math.round(lvl/MAX*100);
+  const usable=Math.max(0,lvl-RESERVE);
+  const stats=seasonStats();
+
+  document.getElementById('disp-level').innerHTML=fmtN(lvl)+' <span>Liter</span>';
+  document.getElementById('disp-pct').textContent=pct+'%';
+  document.getElementById('m-usable').textContent=fmtN(usable);
+  document.getElementById('m-usable-sub').textContent=fmtN(usable)+' L nutzbar';
+  document.getElementById('m-taken').textContent=fmtN(stats.taken);
+  document.getElementById('m-rain').textContent=fmtN(stats.rain);
+
+  const bar=document.getElementById('bar-fill');
+  bar.style.width=pct+'%';
+  bar.style.background=pct<12?'var(--red)':pct<22?'var(--amber)':pct<45?'var(--blue)':'var(--green)';
+
+  const waterH=Math.max(0,(lvl/MAX)*99);
+  const rect=document.getElementById('water-rect');
+  const top=document.getElementById('water-top');
+  const yStart=109-waterH;
+  rect.setAttribute('y',yStart);rect.setAttribute('height',waterH);
+  rect.setAttribute('fill',pct<12?'#f85149':pct<22?'#d29922':pct<45?'#388bfd':'#3fb950');
+  top.setAttribute('y',yStart-1.5);top.style.display=waterH>4?'':'none';
+
+  document.getElementById('alert-danger').className='alert alert-danger'+(lvl<600?' show':'');
+  document.getElementById('alert-warn').className='alert alert-warn'+(lvl>=600&&lvl<1000?' show':'');
+
+  // History
+  const list=document.getElementById('history-list');
+  if(!entries.length){list.innerHTML='<div class="empty">Noch keine Einträge.</div>';return;}
+  const rows=[...entries].reverse().map((e,ri)=>{
+    const idx=entries.length-1-ri;
+    const lvlAfter=computeLevel(idx+1);
+    let iconClass,icon,title,amtTxt,amtClass;
+    const isAuto=e.auto?`<span class="auto-badge">Netatmo</span>`:'';
+    if(e.type==='rain'){
+      iconClass=e.auto?'icon-rain-auto':'icon-rain';icon='🌧';
+      title=fmtN(e.mm)+' mm Regen → +'+fmtN(e.liters)+' L'+isAuto;
+      amtTxt='+'+fmtN(e.liters)+' L';amtClass='c-blue';
+    }else if(e.type==='take'){
+      iconClass='icon-take';icon='🪣';
+      title='Entnahme '+fmtN(e.liters)+' L';
+      amtTxt='−'+fmtN(e.liters)+' L';amtClass='c-amber';
+    }else{
+      iconClass='icon-reset';icon='⬡';
+      title='Saisonstart';
+      amtTxt=fmtN(e.liters)+' L';amtClass='c-teal';
+    }
+    const noteHtml=e.note?`<div class="entry-note">${e.note}</div>`:'';
+    return`<div class="entry">
+      <div class="entry-icon ${iconClass}">${icon}</div>
+      <div class="entry-body">
+        <div class="entry-title">${title}</div>
+        <div class="entry-meta">${fmtDate(e.date)}</div>${noteHtml}
+      </div>
+      <div class="entry-right">
+        <div class="entry-amount ${amtClass}">${amtTxt}</div>
+        <div class="entry-level">→ ${fmtN(lvlAfter)} L</div>
+      </div>
+      <button class="del-btn" onclick="del(${e.id})" title="Löschen">✕</button>
+    </div>`;
+  });
+  list.innerHTML=rows.join('');
+}
+
+// ── Manual entry ─────────────────────────────────────────
+document.getElementById('rain-mm').addEventListener('input',function(){
+  const mm=parseFloat(this.value)||0;
+  document.getElementById('rain-hint').textContent='= '+fmtN(mm*MM_TO_L)+' Liter';
+});
+function addRain(){
+  const mm=parseFloat(document.getElementById('rain-mm').value);
+  if(!mm||mm<=0){alert('Bitte Millimeter eingeben.');return;}
+  const date=document.getElementById('rain-date').value||today();
+  const note=document.getElementById('rain-note').value.trim();
+  entries.push({id:Date.now(),type:'rain',date,mm,liters:Math.round(mm*MM_TO_L),note,auto:false});
+  saveData();render();
+  document.getElementById('rain-mm').value='';
+  document.getElementById('rain-note').value='';
+  document.getElementById('rain-hint').textContent='= 0 Liter';
+}
+function addTake(){
+  const l=parseFloat(document.getElementById('take-l').value);
+  if(!l||l<=0){alert('Bitte Liter eingeben.');return;}
+  const date=document.getElementById('take-date').value||today();
+  const note=document.getElementById('take-note').value.trim();
+  entries.push({id:Date.now(),type:'take',date,liters:l,note});
+  saveData();render();
+  document.getElementById('take-l').value='';
+  document.getElementById('take-note').value='';
+}
+function del(id){if(!confirm('Eintrag löschen?'))return;entries=entries.filter(e=>e.id!==id);saveData();render();}
+function resetSeason(){
+  const val=Math.min(MAX,parseInt(document.getElementById('reset-val').value)||MAX);
+  if(!confirm('Neue Saison starten mit '+fmtN(val)+' L?'))return;
+  entries.push({id:Date.now(),type:'reset',date:today(),liters:val,note:'Saisonstart'});
+  saveData();render();
+}
+
+// ── Netatmo UI ───────────────────────────────────────────
+let netatmoOpen=false;
+function toggleNetatmo(){
+  netatmoOpen=!netatmoOpen;
+  document.getElementById('netatmo-body').classList.toggle('hidden',!netatmoOpen);
+  document.getElementById('netatmo-chevron').textContent=netatmoOpen?'▲ Schließen':'▼ Einrichten';
+}
+function updateNetatmoUI(){
+  const connected=!!ntState.accessToken&&Date.now()<ntState.expires*1000+60000;
+  document.getElementById('netatmo-setup-section').style.display=connected?'none':'block';
+  document.getElementById('netatmo-connected-section').style.display=connected?'block':'none';
+  const status=document.getElementById('netatmo-status');
+  if(connected){
+    status.textContent='Verbunden';status.className='netatmo-status status-ok';
+    document.getElementById('page-sub-nt') && (document.getElementById('page-sub-nt').textContent='Netatmo aktiv');
+    const last=ntState.lastSync?new Date(ntState.lastSync).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'Noch nie';
+    document.getElementById('nt-last-sync').textContent='Letzter Abruf: '+last;
+    if(ntState.clientId)document.getElementById('nt-client-id').value=ntState.clientId;
+  }else if(ntState.clientId){
+    status.textContent='Token abgelaufen';status.className='netatmo-status status-warn';
+  }else{
+    status.textContent='Nicht verbunden';status.className='netatmo-status status-off';
+  }
+}
+
+// ── Netatmo OAuth ─────────────────────────────────────────
+function netatmoConnect(){
+  const id=document.getElementById('nt-client-id').value.trim();
+  const secret=document.getElementById('nt-client-secret').value.trim();
+  if(!id||!secret){alert('Bitte Client ID und Client Secret eingeben.');return;}
+  ntState.clientId=id;ntState.clientSecret=secret;
+  saveNT();
+  // Store pending credentials for callback
+  sessionStorage.setItem('nt_pending_id',id);
+  sessionStorage.setItem('nt_pending_secret',secret);
+  const redirectUri=encodeURIComponent(window.location.origin+window.location.pathname);
+  const scope=encodeURIComponent('read_station');
+  const state=Math.random().toString(36).slice(2);
+  sessionStorage.setItem('nt_state',state);
+  const url=`https://api.netatmo.com/oauth2/authorize?client_id=${id}&redirect_uri=${redirectUri}&scope=${scope}&state=${state}&response_type=code`;
+  window.location.href=url;
+}
+
+async function handleOAuthCallback(){
+  const params=new URLSearchParams(window.location.search);
+  const code=params.get('code');
+  const state=params.get('state');
+  if(!code)return;
+  const savedState=sessionStorage.getItem('nt_state');
+  if(state!==savedState){alert('Sicherheitsfehler: State stimmt nicht überein.');return;}
+  const id=sessionStorage.getItem('nt_pending_id')||ntState.clientId;
+  const secret=sessionStorage.getItem('nt_pending_secret')||ntState.clientSecret;
+  if(!id||!secret){alert('Zugangsdaten fehlen – bitte erneut einrichten.');return;}
+  // Remove code from URL
+  window.history.replaceState({},'',window.location.pathname);
+  const btn=document.createElement('div');
+  btn.innerHTML='<div style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:2rem 2.5rem;color:var(--teal);font-size:14px;z-index:999;">🔄 Verbinde mit Netatmo…</div>';
+  document.body.appendChild(btn);
+  try{
+    const res=await fetch('https://api.netatmo.com/oauth2/token',{
+      method:'POST',
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams({grant_type:'authorization_code',client_id:id,client_secret:secret,code,redirect_uri:window.location.origin+window.location.pathname})
+    });
+    const data=await res.json();
+    if(data.access_token){
+      ntState.clientId=id;ntState.clientSecret=secret;
+      ntState.accessToken=data.access_token;
+      ntState.refreshToken=data.refresh_token;
+      ntState.expires=Math.floor(Date.now()/1000)+data.expires_in;
+      saveNT();
+      sessionStorage.removeItem('nt_pending_id');
+      sessionStorage.removeItem('nt_pending_secret');
+      sessionStorage.removeItem('nt_state');
+      await discoverRainModule();
+      document.body.removeChild(btn);
+      updateNetatmoUI();
+      if(!netatmoOpen)toggleNetatmo();
+      alert('✓ Erfolgreich mit Netatmo verbunden!');
+    }else{
+      document.body.removeChild(btn);
+      alert('Fehler: '+(data.error_description||data.error||'Unbekannt'));
+    }
+  }catch(e){document.body.removeChild(btn);alert('Verbindungsfehler: '+e.message);}
+}
+
+async function refreshToken(){
+  try{
+    const res=await fetch('https://api.netatmo.com/oauth2/token',{
+      method:'POST',
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams({grant_type:'refresh_token',client_id:ntState.clientId,client_secret:ntState.clientSecret,refresh_token:ntState.refreshToken})
+    });
+    const data=await res.json();
+    if(data.access_token){
+      ntState.accessToken=data.access_token;
+      ntState.refreshToken=data.refresh_token||ntState.refreshToken;
+      ntState.expires=Math.floor(Date.now()/1000)+data.expires_in;
+      saveNT();return true;
+    }
+    return false;
+  }catch(e){return false;}
+}
+
+async function ensureToken(){
+  if(Date.now()/1000>ntState.expires-300){
+    return await refreshToken();
+  }
+  return true;
+}
+
+function netatmoDisconnect(){
+  if(!confirm('Netatmo-Verbindung trennen? Eingetragene Daten bleiben erhalten.'))return;
+  ntState={clientId:'',clientSecret:'',accessToken:'',refreshToken:'',expires:0,lastSync:0,moduleId:'',deviceId:''};
+  saveNT();updateNetatmoUI();
+}
+
+// ── Netatmo API ───────────────────────────────────────────
+async function discoverRainModule(){
+  if(!await ensureToken())return;
+  try{
+    const res=await fetch('https://api.netatmo.com/api/getstationsdata',{
+      headers:{'Authorization':'Bearer '+ntState.accessToken}
+    });
+    const data=await res.json();
+    if(data.body&&data.body.devices){
+      for(const device of data.body.devices){
+        ntState.deviceId=device._id;
+        for(const mod of(device.modules||[])){
+          if(mod.type==='NAModule3'){// Rain gauge
+            ntState.moduleId=mod._id;
+            saveNT();
+            return true;
+          }
+        }
+      }
+    }
+  }catch(e){console.error('discoverRainModule:',e);}
+  return false;
+}
+
+async function syncRain(){
+  const btn=document.getElementById('btn-sync');
+  btn.disabled=true;btn.textContent='⏳ Lade Daten…';
+  try{
+    if(!await ensureToken()){alert('Token konnte nicht erneuert werden – bitte neu verbinden.');btn.disabled=false;btn.textContent='🌧 Regendaten jetzt laden';return;}
+    if(!ntState.moduleId){
+      const found=await discoverRainModule();
+      if(!found){alert('Kein Regensensor gefunden. Bitte prüfe ob der Regensensor korrekt in der Netatmo-App eingerichtet ist.');btn.disabled=false;btn.textContent='🌧 Regendaten jetzt laden';return;}
+    }
+    // Determine time range: from last sync (or season start) to now
+    const lastRainEntry=entries.filter(e=>e.type==='rain'&&e.auto).slice(-1)[0];
+    let fromTs;
+    if(ntState.lastSync){
+      fromTs=Math.floor(ntState.lastSync/1000);
+    }else{
+      // Find season start
+      let sTs=0;
+      for(const e of entries){if(e.type==='reset')sTs=date2ts(e.date);}
+      fromTs=sTs||Math.floor(Date.now()/1000)-30*86400;
+    }
+    const toTs=Math.floor(Date.now()/1000);
+    // Get daily rain totals
+    const params=new URLSearchParams({
+      device_id:ntState.deviceId,
+      module_id:ntState.moduleId,
+      scale:'1day',
+      type:'sum_rain',
+      date_begin:fromTs,
+      date_end:toTs,
+      optimize:false,
+      real_time:false
+    });
+    const res=await fetch('https://api.netatmo.com/api/getmeasure?'+params,{
+      headers:{'Authorization':'Bearer '+ntState.accessToken}
+    });
+    const data=await res.json();
+    if(!data.body){throw new Error(data.error?.message||'Keine Daten empfangen');}
+    // Parse results
+    const newEntries=[];
+    for(const item of data.body){
+      const beginTs=item.beg_time;
+      const values=item.value;
+      for(let i=0;i<values.length;i++){
+        const mm=values[i][0];
+        if(mm>0.5){// ignore trace amounts < 0.5mm
+          const ts=beginTs+i*86400;
+          const dateStr=ts2date(ts);
+          // Skip if already have an auto-entry for this date
+          const dup=entries.find(e=>e.type==='rain'&&e.auto&&e.date===dateStr);
+          if(!dup)newEntries.push({date:dateStr,mm:Math.round(mm*10)/10,liters:Math.round(mm*MM_TO_L)});
+        }
+      }
+    }
+    // Show preview
+    const previewArea=document.getElementById('sync-preview-area');
+    if(!newEntries.length){
+      previewArea.innerHTML='<div class="sync-preview"><h4>✓ Keine neuen Regentage seit letztem Abruf.</h4></div>';
+    }else{
+      const totalL=newEntries.reduce((s,e)=>s+e.liters,0);
+      const rows=newEntries.map(e=>`<div class="sync-entry"><span>${fmtDate(e.date)}</span><span>${e.mm} mm · ${fmtN(e.liters)} L</span></div>`).join('');
+      previewArea.innerHTML=`<div class="sync-preview">
+        <h4>🌧 ${newEntries.length} Regentag${newEntries.length!==1?'e':''} gefunden:</h4>
+        ${rows}
+        <div class="sync-total">Gesamt: +${fmtN(totalL)} L</div>
+        <button class="btn btn-green" style="width:100%;margin-top:10px;" onclick="applyRainData(${JSON.stringify(newEntries).replace(/"/g,'&quot;')})">✓ Alle eintragen</button>
+      </div>`;
+    }
+    ntState.lastSync=Date.now();saveNT();
+    document.getElementById('nt-last-sync').textContent='Letzter Abruf: '+new Date().toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  }catch(e){alert('Fehler beim Laden: '+e.message);console.error(e);}
+  btn.disabled=false;btn.textContent='🌧 Regendaten jetzt laden';
+}
+
+function applyRainData(newEntries){
+  for(const e of newEntries){
+    entries.push({id:Date.now()+Math.random(),type:'rain',date:e.date,mm:e.mm,liters:e.liters,note:'Netatmo',auto:true});
+  }
+  // Sort entries by date
+  entries.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  saveData();render();
+  document.getElementById('sync-preview-area').innerHTML='<div style="color:var(--green);font-size:13px;margin-top:8px;">✓ Eingetragen!</div>';
+}
+
+// ── Init ──────────────────────────────────────────────────
+const now=today();
+document.getElementById('rain-date').value=now;
+document.getElementById('take-date').value=now;
+loadData();loadNT();render();updateNetatmoUI();
+// Handle OAuth callback
+if(window.location.search.includes('code='))handleOAuthCallback();
+</script>
+</body>
+</html>
